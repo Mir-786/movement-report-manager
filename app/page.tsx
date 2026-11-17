@@ -19,7 +19,8 @@ import {
   Loader2,
   Lock,
   X,
-  Type
+  Type,
+  Rows3
 } from "lucide-react";
 
 interface StaffItem {
@@ -33,6 +34,7 @@ interface AppSnapshot {
   staff: StaffItem[];
   frontPageCapacity: number;
   nameFontSize: number;
+  rowHeight: number;
   reportDay: string;
   reportDate: string;
 }
@@ -95,11 +97,20 @@ const LOCAL_STORAGE_CACHE_KEY = "kva_movement_report_local_cache";
 const SERVER_AUTH_TOKEN_KEY = "kva_server_device_auth_token";
 const SERVER_SECRET_PASSWORD = "mir159";
 const DEFAULT_FONT_SIZE = 10.5;
+const DEFAULT_ROW_HEIGHT = 28.0;
 
 export default function MovementReportApp() {
   const [staff, setStaff] = useState<StaffItem[]>(DEFAULT_STAFF);
   const [frontPageCapacity, setFrontPageCapacity] = useState<number>(30);
+  
+  // Font size states (numeric + editable text input)
   const [nameFontSize, setNameFontSize] = useState<number>(DEFAULT_FONT_SIZE);
+  const [fontSizeInput, setFontSizeInput] = useState<string>(DEFAULT_FONT_SIZE.toFixed(1));
+
+  // Row height states (numeric + editable text input)
+  const [rowHeight, setRowHeight] = useState<number>(DEFAULT_ROW_HEIGHT);
+  const [rowHeightInput, setRowHeightInput] = useState<string>(DEFAULT_ROW_HEIGHT.toFixed(1));
+
   const [reportDay, setReportDay] = useState("");
   const [reportDate, setReportDate] = useState("");
   const [newName, setNewName] = useState("");
@@ -122,6 +133,7 @@ export default function MovementReportApp() {
       staff: DEFAULT_STAFF,
       frontPageCapacity: 30,
       nameFontSize: DEFAULT_FONT_SIZE,
+      rowHeight: DEFAULT_ROW_HEIGHT,
       reportDay: "",
       reportDate: ""
     }
@@ -132,6 +144,7 @@ export default function MovementReportApp() {
     newStaff: StaffItem[],
     newCapacity = frontPageCapacity,
     newFontSize = nameFontSize,
+    newRowHeight = rowHeight,
     newDay = reportDay,
     newDate = reportDate
   ) => {
@@ -139,6 +152,7 @@ export default function MovementReportApp() {
       staff: newStaff,
       frontPageCapacity: newCapacity,
       nameFontSize: newFontSize,
+      rowHeight: newRowHeight,
       reportDay: newDay,
       reportDate: newDate
     };
@@ -159,12 +173,16 @@ export default function MovementReportApp() {
             staff: remote.staff || DEFAULT_STAFF,
             frontPageCapacity: remote.frontPageCapacity || 30,
             nameFontSize: remote.nameFontSize || DEFAULT_FONT_SIZE,
+            rowHeight: remote.rowHeight || DEFAULT_ROW_HEIGHT,
             reportDay: remote.reportDay || "",
             reportDate: remote.reportDate || ""
           };
           setStaff(loadedSnapshot.staff);
           setFrontPageCapacity(loadedSnapshot.frontPageCapacity);
           setNameFontSize(loadedSnapshot.nameFontSize);
+          setFontSizeInput(loadedSnapshot.nameFontSize.toFixed(1));
+          setRowHeight(loadedSnapshot.rowHeight);
+          setRowHeightInput(loadedSnapshot.rowHeight.toFixed(1));
           setReportDay(loadedSnapshot.reportDay);
           setReportDate(loadedSnapshot.reportDate);
           setHistory([loadedSnapshot]);
@@ -184,12 +202,16 @@ export default function MovementReportApp() {
               staff: parsed.staff,
               frontPageCapacity: parsed.frontPageCapacity || 30,
               nameFontSize: parsed.nameFontSize || DEFAULT_FONT_SIZE,
+              rowHeight: parsed.rowHeight || DEFAULT_ROW_HEIGHT,
               reportDay: parsed.reportDay || "",
               reportDate: parsed.reportDate || ""
             };
             setStaff(loadedSnapshot.staff);
             setFrontPageCapacity(loadedSnapshot.frontPageCapacity);
             setNameFontSize(loadedSnapshot.nameFontSize);
+            setFontSizeInput(loadedSnapshot.nameFontSize.toFixed(1));
+            setRowHeight(loadedSnapshot.rowHeight);
+            setRowHeightInput(loadedSnapshot.rowHeight.toFixed(1));
             setReportDay(loadedSnapshot.reportDay);
             setReportDate(loadedSnapshot.reportDate);
             setHistory([loadedSnapshot]);
@@ -209,6 +231,7 @@ export default function MovementReportApp() {
       staff,
       frontPageCapacity,
       nameFontSize,
+      rowHeight,
       reportDay,
       reportDate
     };
@@ -225,6 +248,7 @@ export default function MovementReportApp() {
         staff,
         frontPageCapacity,
         nameFontSize,
+        rowHeight,
         reportDay,
         reportDate
       };
@@ -274,9 +298,14 @@ export default function MovementReportApp() {
     if (historyIndex > 0) {
       const targetIndex = historyIndex - 1;
       const snapshot = history[targetIndex];
+      const nextFont = snapshot.nameFontSize ?? DEFAULT_FONT_SIZE;
+      const nextHeight = snapshot.rowHeight ?? DEFAULT_ROW_HEIGHT;
       setStaff(snapshot.staff);
       setFrontPageCapacity(snapshot.frontPageCapacity);
-      setNameFontSize(snapshot.nameFontSize ?? DEFAULT_FONT_SIZE);
+      setNameFontSize(nextFont);
+      setFontSizeInput(nextFont.toFixed(1));
+      setRowHeight(nextHeight);
+      setRowHeightInput(nextHeight.toFixed(1));
       setReportDay(snapshot.reportDay);
       setReportDate(snapshot.reportDate);
       setHistoryIndex(targetIndex);
@@ -287,9 +316,14 @@ export default function MovementReportApp() {
     if (historyIndex < history.length - 1) {
       const targetIndex = historyIndex + 1;
       const snapshot = history[targetIndex];
+      const nextFont = snapshot.nameFontSize ?? DEFAULT_FONT_SIZE;
+      const nextHeight = snapshot.rowHeight ?? DEFAULT_ROW_HEIGHT;
       setStaff(snapshot.staff);
       setFrontPageCapacity(snapshot.frontPageCapacity);
-      setNameFontSize(snapshot.nameFontSize ?? DEFAULT_FONT_SIZE);
+      setNameFontSize(nextFont);
+      setFontSizeInput(nextFont.toFixed(1));
+      setRowHeight(nextHeight);
+      setRowHeightInput(nextHeight.toFixed(1));
       setReportDay(snapshot.reportDay);
       setReportDate(snapshot.reportDate);
       setHistoryIndex(targetIndex);
@@ -319,11 +353,60 @@ export default function MovementReportApp() {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  // Font Size Adjustment (0.1px steps)
-  const handleFontSizeChange = (delta: number) => {
-    const nextSize = Math.min(20, Math.max(6, Math.round((nameFontSize + delta) * 10) / 10));
+  // Font Size Adjustment (+ / - 0.1px & Direct Typing)
+  const handleFontSizeStep = (delta: number) => {
+    const nextSize = Math.min(24, Math.max(6, Math.round((nameFontSize + delta) * 10) / 10));
     setNameFontSize(nextSize);
-    commitSnapshot(staff, frontPageCapacity, nextSize);
+    setFontSizeInput(nextSize.toFixed(1));
+    commitSnapshot(staff, frontPageCapacity, nextSize, rowHeight);
+  };
+
+  const handleFontSizeTyping = (val: string) => {
+    setFontSizeInput(val);
+    const parsed = parseFloat(val);
+    if (!isNaN(parsed) && parsed >= 6 && parsed <= 24) {
+      setNameFontSize(Math.round(parsed * 10) / 10);
+    }
+  };
+
+  const commitFontSizeTyping = () => {
+    const parsed = parseFloat(fontSizeInput);
+    const finalSize = isNaN(parsed)
+      ? nameFontSize
+      : Math.min(24, Math.max(6, Math.round(parsed * 10) / 10));
+    setNameFontSize(finalSize);
+    setFontSizeInput(finalSize.toFixed(1));
+    if (finalSize !== nameFontSize) {
+      commitSnapshot(staff, frontPageCapacity, finalSize, rowHeight);
+    }
+  };
+
+  // Row Height Adjustment (+ / - 0.1px & Direct Typing)
+  const handleRowHeightStep = (delta: number) => {
+    const nextHeight = Math.min(60, Math.max(14, Math.round((rowHeight + delta) * 10) / 10));
+    setRowHeight(nextHeight);
+    setRowHeightInput(nextHeight.toFixed(1));
+    commitSnapshot(staff, frontPageCapacity, nameFontSize, nextHeight);
+  };
+
+  const handleRowHeightTyping = (val: string) => {
+    setRowHeightInput(val);
+    const parsed = parseFloat(val);
+    if (!isNaN(parsed) && parsed >= 14 && parsed <= 60) {
+      setRowHeight(Math.round(parsed * 10) / 10);
+    }
+  };
+
+  const commitRowHeightTyping = () => {
+    const parsed = parseFloat(rowHeightInput);
+    const finalHeight = isNaN(parsed)
+      ? rowHeight
+      : Math.min(60, Math.max(14, Math.round(parsed * 10) / 10));
+    setRowHeight(finalHeight);
+    setRowHeightInput(finalHeight.toFixed(1));
+    if (finalHeight !== rowHeight) {
+      commitSnapshot(staff, frontPageCapacity, nameFontSize, finalHeight);
+    }
   };
 
   // Drag and Drop
@@ -395,9 +478,12 @@ export default function MovementReportApp() {
     setStaff(DEFAULT_STAFF);
     setFrontPageCapacity(30);
     setNameFontSize(DEFAULT_FONT_SIZE);
+    setFontSizeInput(DEFAULT_FONT_SIZE.toFixed(1));
+    setRowHeight(DEFAULT_ROW_HEIGHT);
+    setRowHeightInput(DEFAULT_ROW_HEIGHT.toFixed(1));
     setReportDay("");
     setReportDate("");
-    commitSnapshot(DEFAULT_STAFF, 30, DEFAULT_FONT_SIZE, "", "");
+    commitSnapshot(DEFAULT_STAFF, 30, DEFAULT_FONT_SIZE, DEFAULT_ROW_HEIGHT, "", "");
   };
 
   const page1Items = staff.slice(0, frontPageCapacity);
@@ -478,6 +564,7 @@ export default function MovementReportApp() {
                 onDragStart={() => handleDragStart(globalIndex)}
                 onDragOver={handleDragOver}
                 onDrop={() => handleDrop(globalIndex)}
+                style={{ height: `${rowHeight}px` }}
                 className={`border-b border-black transition-colors ${
                   draggedIndex === globalIndex
                     ? "bg-indigo-100 opacity-50"
@@ -485,17 +572,17 @@ export default function MovementReportApp() {
                 }`}
               >
                 {/* Drag Handle */}
-                <td className="no-print border-r border-black text-center cursor-grab active:cursor-grabbing p-1 text-slate-400 hover:text-slate-700">
+                <td className="no-print border-r border-black text-center cursor-grab active:cursor-grabbing px-1 py-0 text-slate-400 hover:text-slate-700">
                   <GripVertical className="w-4 h-4 mx-auto" />
                 </td>
 
                 {/* Auto Sequence Serial Number */}
-                <td className="border-r border-black text-center font-bold p-1 text-black">
+                <td className="border-r border-black text-center font-bold px-1 py-0 text-black">
                   {globalIndex + 1}
                 </td>
 
                 {/* Name & Role: 1 space on left side of name, adjustable font size, tight brackets, space on right side */}
-                <td className="border-r border-black px-1.5 py-0.5 font-semibold text-black">
+                <td className="border-r border-black px-1.5 py-0 font-semibold text-black">
                   <div
                     className="flex items-center"
                     style={{ fontSize: `${nameFontSize}px` }}
@@ -508,11 +595,11 @@ export default function MovementReportApp() {
                       onChange={(e) => handleUpdate(item.id, "name", e.target.value)}
                       onBlur={handleBlurCommit}
                       style={{ fontSize: `${nameFontSize}px` }}
-                      className="w-full bg-transparent outline-none focus:bg-amber-100 uppercase font-semibold"
+                      className="w-full bg-transparent outline-none focus:bg-amber-100 uppercase font-semibold leading-none"
                     />
 
                     {trimmedRole !== "" ? (
-                      <span className="font-normal text-slate-800 print:text-black whitespace-nowrap inline-flex items-center mr-2">
+                      <span className="font-normal text-slate-800 print:text-black whitespace-nowrap inline-flex items-center mr-2 leading-none">
                         ({trimmedRole})
                       </span>
                     ) : (
@@ -531,17 +618,17 @@ export default function MovementReportApp() {
                 </td>
 
                 {/* Blank Time Slot Cells */}
-                <td className="border-r border-black h-7"></td>
-                <td className="border-r border-black h-7"></td>
-                <td className="border-r border-black h-7"></td>
-                <td className="border-r border-black h-7"></td>
-                <td className="border-r border-black h-7"></td>
-                <td className="border-r border-black h-7"></td>
-                <td className="border-r border-black h-7"></td>
-                <td className="border-black h-7"></td>
+                <td className="border-r border-black p-0"></td>
+                <td className="border-r border-black p-0"></td>
+                <td className="border-r border-black p-0"></td>
+                <td className="border-r border-black p-0"></td>
+                <td className="border-r border-black p-0"></td>
+                <td className="border-r border-black p-0"></td>
+                <td className="border-r border-black p-0"></td>
+                <td className="border-black p-0"></td>
 
                 {/* Actions */}
-                <td className="no-print border-l border-black p-1 text-center">
+                <td className="no-print border-l border-black px-1 py-0 text-center">
                   <div className="flex items-center justify-center gap-1">
                     <button
                       type="button"
@@ -681,37 +768,37 @@ export default function MovementReportApp() {
           </div>
         </div>
 
-        {/* Front Page Capacity & Font Size Controls */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          {/* Front Page Capacity Control */}
-          <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+        {/* Front Page Capacity, Font Size (Typeable), and Row Height (0.1px + Typeable) Controls */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {/* 1. Front Page Capacity Control */}
+          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
               <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg">
                 <Layers className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                  Front Page Capacity
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                  Front Page Rows
                 </span>
-                <span className="text-[11px] text-slate-500">
-                  Page 1 rows ({page1Items.length}) | Page 2 ({page2Items.length})
+                <span className="text-[10px] text-slate-500">
+                  P1: {page1Items.length} | P2: {page2Items.length}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 bg-white px-2.5 py-1 rounded-lg border border-slate-300">
+            <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg border border-slate-300">
               <button
                 type="button"
                 onClick={() => {
                   const newCap = Math.max(5, frontPageCapacity - 1);
                   setFrontPageCapacity(newCap);
-                  commitSnapshot(staff, newCap, nameFontSize);
+                  commitSnapshot(staff, newCap, nameFontSize, rowHeight);
                 }}
                 className="text-slate-500 hover:text-indigo-600"
               >
                 <MinusCircle className="w-4 h-4" />
               </button>
-              <span className="text-xs font-extrabold w-7 text-center text-slate-800">
+              <span className="text-xs font-extrabold w-6 text-center text-slate-800">
                 {frontPageCapacity}
               </span>
               <button
@@ -719,7 +806,7 @@ export default function MovementReportApp() {
                 onClick={() => {
                   const newCap = Math.min(staff.length, frontPageCapacity + 1);
                   setFrontPageCapacity(newCap);
-                  commitSnapshot(staff, newCap, nameFontSize);
+                  commitSnapshot(staff, newCap, nameFontSize, rowHeight);
                 }}
                 className="text-slate-500 hover:text-indigo-600"
               >
@@ -728,39 +815,108 @@ export default function MovementReportApp() {
             </div>
           </div>
 
-          {/* Staff Name Font Size Control (+ / - by 0.1px) */}
-          <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+          {/* 2. Name Font Size Control (+ / - by 0.1px + Typeable Input) */}
+          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
               <div className="p-2 bg-emerald-100 text-emerald-700 rounded-lg">
                 <Type className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                  Name Font Size
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                  Font Size
                 </span>
-                <span className="text-[11px] text-slate-500">
-                  Adjusts by 0.1 px per click (Total: {staff.length})
+                <span className="text-[10px] text-slate-500">
+                  Type or ±0.1 px
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 bg-white px-2.5 py-1 rounded-lg border border-slate-300">
+            <div className="flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-slate-300">
               <button
                 type="button"
-                onClick={() => handleFontSizeChange(-0.1)}
+                onClick={() => handleFontSizeStep(-0.1)}
                 title="Decrease font size by 0.1px"
                 className="text-slate-500 hover:text-emerald-600"
               >
                 <MinusCircle className="w-4 h-4" />
               </button>
-              <span className="text-xs font-extrabold w-12 text-center text-slate-800">
-                {nameFontSize.toFixed(1)}px
-              </span>
+              <div className="flex items-center">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={fontSizeInput}
+                  onChange={(e) => handleFontSizeTyping(e.target.value)}
+                  onBlur={commitFontSizeTyping}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      commitFontSizeTyping();
+                    }
+                  }}
+                  aria-label="Font size in pixels"
+                  className="w-10 text-xs font-extrabold text-center text-slate-800 bg-transparent outline-none focus:bg-emerald-50 rounded"
+                />
+                <span className="text-[10px] font-semibold text-slate-400">px</span>
+              </div>
               <button
                 type="button"
-                onClick={() => handleFontSizeChange(0.1)}
+                onClick={() => handleFontSizeStep(0.1)}
                 title="Increase font size by 0.1px"
                 className="text-slate-500 hover:text-emerald-600"
+              >
+                <PlusCircle className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* 3. Row Height Control (+ / - by 0.1px + Typeable Input) */}
+          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="p-2 bg-amber-100 text-amber-700 rounded-lg">
+                <Rows3 className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                  Row Height
+                </span>
+                <span className="text-[10px] text-slate-500">
+                  Type or ±0.1 px
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-slate-300">
+              <button
+                type="button"
+                onClick={() => handleRowHeightStep(-0.1)}
+                title="Decrease row height by 0.1px"
+                className="text-slate-500 hover:text-amber-600"
+              >
+                <MinusCircle className="w-4 h-4" />
+              </button>
+              <div className="flex items-center">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={rowHeightInput}
+                  onChange={(e) => handleRowHeightTyping(e.target.value)}
+                  onBlur={commitRowHeightTyping}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      commitRowHeightTyping();
+                    }
+                  }}
+                  aria-label="Row height in pixels"
+                  className="w-10 text-xs font-extrabold text-center text-slate-800 bg-transparent outline-none focus:bg-amber-50 rounded"
+                />
+                <span className="text-[10px] font-semibold text-slate-400">px</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleRowHeightStep(0.1)}
+                title="Increase row height by 0.1px"
+                className="text-slate-500 hover:text-amber-600"
               >
                 <PlusCircle className="w-4 h-4" />
               </button>
