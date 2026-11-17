@@ -18,7 +18,8 @@ import {
   Check,
   Loader2,
   Lock,
-  X
+  X,
+  Type
 } from "lucide-react";
 
 interface StaffItem {
@@ -31,6 +32,7 @@ interface StaffItem {
 interface AppSnapshot {
   staff: StaffItem[];
   frontPageCapacity: number;
+  nameFontSize: number;
   reportDay: string;
   reportDate: string;
 }
@@ -92,10 +94,12 @@ const DEFAULT_STAFF: StaffItem[] = [
 const LOCAL_STORAGE_CACHE_KEY = "kva_movement_report_local_cache";
 const SERVER_AUTH_TOKEN_KEY = "kva_server_device_auth_token";
 const SERVER_SECRET_PASSWORD = "mir159";
+const DEFAULT_FONT_SIZE = 10.5;
 
 export default function MovementReportApp() {
   const [staff, setStaff] = useState<StaffItem[]>(DEFAULT_STAFF);
   const [frontPageCapacity, setFrontPageCapacity] = useState<number>(30);
+  const [nameFontSize, setNameFontSize] = useState<number>(DEFAULT_FONT_SIZE);
   const [reportDay, setReportDay] = useState("");
   const [reportDate, setReportDate] = useState("");
   const [newName, setNewName] = useState("");
@@ -117,6 +121,7 @@ export default function MovementReportApp() {
     {
       staff: DEFAULT_STAFF,
       frontPageCapacity: 30,
+      nameFontSize: DEFAULT_FONT_SIZE,
       reportDay: "",
       reportDate: ""
     }
@@ -126,12 +131,14 @@ export default function MovementReportApp() {
   const commitSnapshot = (
     newStaff: StaffItem[],
     newCapacity = frontPageCapacity,
+    newFontSize = nameFontSize,
     newDay = reportDay,
     newDate = reportDate
   ) => {
     const nextSnapshot: AppSnapshot = {
       staff: newStaff,
       frontPageCapacity: newCapacity,
+      nameFontSize: newFontSize,
       reportDay: newDay,
       reportDate: newDate
     };
@@ -148,11 +155,19 @@ export default function MovementReportApp() {
         const json = await res.json();
         if (json.success && json.data) {
           const remote: AppSnapshot = json.data;
-          setStaff(remote.staff || DEFAULT_STAFF);
-          setFrontPageCapacity(remote.frontPageCapacity || 30);
-          setReportDay(remote.reportDay || "");
-          setReportDate(remote.reportDate || "");
-          setHistory([remote]);
+          const loadedSnapshot: AppSnapshot = {
+            staff: remote.staff || DEFAULT_STAFF,
+            frontPageCapacity: remote.frontPageCapacity || 30,
+            nameFontSize: remote.nameFontSize || DEFAULT_FONT_SIZE,
+            reportDay: remote.reportDay || "",
+            reportDate: remote.reportDate || ""
+          };
+          setStaff(loadedSnapshot.staff);
+          setFrontPageCapacity(loadedSnapshot.frontPageCapacity);
+          setNameFontSize(loadedSnapshot.nameFontSize);
+          setReportDay(loadedSnapshot.reportDay);
+          setReportDate(loadedSnapshot.reportDate);
+          setHistory([loadedSnapshot]);
           setHistoryIndex(0);
           return;
         }
@@ -165,11 +180,19 @@ export default function MovementReportApp() {
         try {
           const parsed: AppSnapshot = JSON.parse(cached);
           if (parsed.staff && Array.isArray(parsed.staff)) {
-            setStaff(parsed.staff);
-            setFrontPageCapacity(parsed.frontPageCapacity || 30);
-            setReportDay(parsed.reportDay || "");
-            setReportDate(parsed.reportDate || "");
-            setHistory([parsed]);
+            const loadedSnapshot: AppSnapshot = {
+              staff: parsed.staff,
+              frontPageCapacity: parsed.frontPageCapacity || 30,
+              nameFontSize: parsed.nameFontSize || DEFAULT_FONT_SIZE,
+              reportDay: parsed.reportDay || "",
+              reportDate: parsed.reportDate || ""
+            };
+            setStaff(loadedSnapshot.staff);
+            setFrontPageCapacity(loadedSnapshot.frontPageCapacity);
+            setNameFontSize(loadedSnapshot.nameFontSize);
+            setReportDay(loadedSnapshot.reportDay);
+            setReportDate(loadedSnapshot.reportDate);
+            setHistory([loadedSnapshot]);
             setHistoryIndex(0);
           }
         } catch (e) {
@@ -180,11 +203,12 @@ export default function MovementReportApp() {
     initData();
   }, []);
 
-  // BUTTON 1: Save in Local Cache
+  // Save in Local Cache
   const handleSaveToCache = () => {
     const stateToSave: AppSnapshot = {
       staff,
       frontPageCapacity,
+      nameFontSize,
       reportDay,
       reportDate
     };
@@ -200,6 +224,7 @@ export default function MovementReportApp() {
       const stateToSave: AppSnapshot = {
         staff,
         frontPageCapacity,
+        nameFontSize,
         reportDay,
         reportDate
       };
@@ -220,7 +245,7 @@ export default function MovementReportApp() {
     }
   };
 
-  // BUTTON 2: Save in Server (With One-time Device Password Check)
+  // Save in Server (With One-time Device Password Check)
   const handleSaveToServerClick = () => {
     const isDeviceAuthorized = localStorage.getItem(SERVER_AUTH_TOKEN_KEY) === "AUTHORIZED";
     if (isDeviceAuthorized) {
@@ -251,6 +276,7 @@ export default function MovementReportApp() {
       const snapshot = history[targetIndex];
       setStaff(snapshot.staff);
       setFrontPageCapacity(snapshot.frontPageCapacity);
+      setNameFontSize(snapshot.nameFontSize ?? DEFAULT_FONT_SIZE);
       setReportDay(snapshot.reportDay);
       setReportDate(snapshot.reportDate);
       setHistoryIndex(targetIndex);
@@ -263,6 +289,7 @@ export default function MovementReportApp() {
       const snapshot = history[targetIndex];
       setStaff(snapshot.staff);
       setFrontPageCapacity(snapshot.frontPageCapacity);
+      setNameFontSize(snapshot.nameFontSize ?? DEFAULT_FONT_SIZE);
       setReportDay(snapshot.reportDay);
       setReportDate(snapshot.reportDate);
       setHistoryIndex(targetIndex);
@@ -291,6 +318,13 @@ export default function MovementReportApp() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
+
+  // Font Size Adjustment (0.1px steps)
+  const handleFontSizeChange = (delta: number) => {
+    const nextSize = Math.min(20, Math.max(6, Math.round((nameFontSize + delta) * 10) / 10));
+    setNameFontSize(nextSize);
+    commitSnapshot(staff, frontPageCapacity, nextSize);
+  };
 
   // Drag and Drop
   const handleDragStart = (index: number) => {
@@ -360,9 +394,10 @@ export default function MovementReportApp() {
   const handleReset = () => {
     setStaff(DEFAULT_STAFF);
     setFrontPageCapacity(30);
+    setNameFontSize(DEFAULT_FONT_SIZE);
     setReportDay("");
     setReportDate("");
-    commitSnapshot(DEFAULT_STAFF, 30, "", "");
+    commitSnapshot(DEFAULT_STAFF, 30, DEFAULT_FONT_SIZE, "", "");
   };
 
   const page1Items = staff.slice(0, frontPageCapacity);
@@ -372,45 +407,38 @@ export default function MovementReportApp() {
   const renderTable = (items: StaffItem[], startIndex: number, isFirstPage: boolean) => (
     <table className="w-full border-collapse border-[1.5px] border-black text-[10.5px] font-sans">
       <thead>
-        {/* Only 1st page renders MOVEMENT REPORT and DAY/DATE header rows */}
+        {/* Only 1st page renders MOVEMENT REPORT (in the left box of DAY) and DAY/DATE header row */}
         {isFirstPage && (
-          <>
-            <tr className="border-b-[1.5px] border-black">
-              <th className="no-print border-r border-black p-0 w-7 bg-slate-100"></th>
-              <th
-                colSpan={10}
-                className="border-r border-black text-center font-black tracking-widest text-sm py-1 uppercase text-black"
-              >
-                MOVEMENT REPORT
-              </th>
-              <th className="no-print border-l border-black p-0 w-16 bg-slate-100"></th>
-            </tr>
-            <tr className="border-b-[1.5px] border-black text-xs font-bold text-black">
-              <th className="no-print border-r border-black p-0 bg-slate-100"></th>
-              <th colSpan={2} className="border-r border-black p-1 bg-transparent"></th>
-              <th colSpan={4} className="border-r border-black text-left px-2 py-1">
-                DAY:{" "}
-                <input
-                  type="text"
-                  value={reportDay}
-                  onChange={(e) => setReportDay(e.target.value.toUpperCase())}
-                  onBlur={handleBlurCommit}
-                  className="bg-transparent outline-none font-normal w-32 focus:bg-amber-100 text-black border-none p-0 ml-1"
-                />
-              </th>
-              <th colSpan={4} className="border-r border-black text-left px-2 py-1">
-                DATE:{" "}
-                <input
-                  type="text"
-                  value={reportDate}
-                  onChange={(e) => setReportDate(e.target.value)}
-                  onBlur={handleBlurCommit}
-                  className="bg-transparent outline-none font-normal w-32 focus:bg-amber-100 text-black border-none p-0 ml-1"
-                />
-              </th>
-              <th className="no-print border-l border-black p-0 bg-slate-100"></th>
-            </tr>
-          </>
+          <tr className="border-b-[1.5px] border-black text-xs font-bold text-black">
+            <th className="no-print border-r border-black p-0 w-7 bg-slate-100"></th>
+            <th
+              colSpan={2}
+              className="border-r border-black text-center font-black tracking-wide text-xs py-1.5 px-1 uppercase text-black"
+            >
+              MOVEMENT REPORT
+            </th>
+            <th colSpan={4} className="border-r border-black text-left px-2 py-1.5">
+              DAY:{" "}
+              <input
+                type="text"
+                value={reportDay}
+                onChange={(e) => setReportDay(e.target.value.toUpperCase())}
+                onBlur={handleBlurCommit}
+                className="bg-transparent outline-none font-normal w-28 focus:bg-amber-100 text-black border-none p-0 ml-1"
+              />
+            </th>
+            <th colSpan={4} className="border-r border-black text-left px-2 py-1.5">
+              DATE:{" "}
+              <input
+                type="text"
+                value={reportDate}
+                onChange={(e) => setReportDate(e.target.value)}
+                onBlur={handleBlurCommit}
+                className="bg-transparent outline-none font-normal w-28 focus:bg-amber-100 text-black border-none p-0 ml-1"
+              />
+            </th>
+            <th className="no-print border-l border-black p-0 w-16 bg-slate-100"></th>
+          </tr>
         )}
 
         {/* Column Headers */}
@@ -466,16 +494,20 @@ export default function MovementReportApp() {
                   {globalIndex + 1}
                 </td>
 
-                {/* Name & Role: 2 non-breaking spaces start, tight brackets without inner space, space right side */}
+                {/* Name & Role: 1 space on left side of name, adjustable font size, tight brackets, space on right side */}
                 <td className="border-r border-black px-1.5 py-0.5 font-semibold text-black">
-                  <div className="flex items-center text-[13.5px]">
-                    <span className="select-none font-mono whitespace-pre">&nbsp;&nbsp;</span>
+                  <div
+                    className="flex items-center"
+                    style={{ fontSize: `${nameFontSize}px` }}
+                  >
+                    <span className="select-none whitespace-pre">&nbsp;</span>
                     
                     <input
                       type="text"
                       value={item.name}
                       onChange={(e) => handleUpdate(item.id, "name", e.target.value)}
                       onBlur={handleBlurCommit}
+                      style={{ fontSize: `${nameFontSize}px` }}
                       className="w-full bg-transparent outline-none focus:bg-amber-100 uppercase font-semibold"
                     />
 
@@ -545,7 +577,7 @@ export default function MovementReportApp() {
     <div className="min-h-screen py-6 px-3 sm:px-6 max-w-5xl mx-auto">
       {/* ================= CONTROLS (NO-PRINT) ================= */}
       <div className="no-print bg-white p-5 rounded-2xl shadow-lg border border-slate-200 mb-8 space-y-4">
-        {/* Top Header & Two Save Actions */}
+        {/* Top Header & Save Actions */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
             <h1 className="text-lg font-black text-slate-800 tracking-wide uppercase flex items-center gap-2">
@@ -584,7 +616,7 @@ export default function MovementReportApp() {
               <Redo2 className="w-4 h-4" />
             </button>
 
-            {/* BUTTON 1: Save in Local Cache */}
+            {/* Save in Local Cache */}
             <button
               onClick={handleSaveToCache}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition border ${
@@ -605,7 +637,7 @@ export default function MovementReportApp() {
               )}
             </button>
 
-            {/* BUTTON 2: Save in Server (With One-Time Password Check) */}
+            {/* Save in Server */}
             <button
               onClick={handleSaveToServerClick}
               disabled={isSavingServer}
@@ -649,59 +681,89 @@ export default function MovementReportApp() {
           </div>
         </div>
 
-        {/* Front Page Capacity Control */}
-        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg">
-              <Layers className="w-5 h-5" />
+        {/* Front Page Capacity & Font Size Controls */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {/* Front Page Capacity Control */}
+          <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg">
+                <Layers className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                  Front Page Capacity
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  Page 1 rows ({page1Items.length}) | Page 2 ({page2Items.length})
+                </span>
+              </div>
             </div>
-            <div>
-              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                Front Page Capacity
-              </span>
-              <span className="text-[11px] text-slate-500">
-                Number of staff to fit on Page 1 before continuing to Page 2
-              </span>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-slate-300">
+            <div className="flex items-center gap-2 bg-white px-2.5 py-1 rounded-lg border border-slate-300">
               <button
+                type="button"
                 onClick={() => {
                   const newCap = Math.max(5, frontPageCapacity - 1);
                   setFrontPageCapacity(newCap);
-                  commitSnapshot(staff, newCap);
+                  commitSnapshot(staff, newCap, nameFontSize);
                 }}
                 className="text-slate-500 hover:text-indigo-600"
               >
                 <MinusCircle className="w-4 h-4" />
               </button>
-              <span className="text-sm font-extrabold w-8 text-center text-slate-800">
+              <span className="text-xs font-extrabold w-7 text-center text-slate-800">
                 {frontPageCapacity}
               </span>
               <button
+                type="button"
                 onClick={() => {
                   const newCap = Math.min(staff.length, frontPageCapacity + 1);
                   setFrontPageCapacity(newCap);
-                  commitSnapshot(staff, newCap);
+                  commitSnapshot(staff, newCap, nameFontSize);
                 }}
                 className="text-slate-500 hover:text-indigo-600"
               >
                 <PlusCircle className="w-4 h-4" />
               </button>
             </div>
+          </div>
 
-            <div className="flex items-center gap-2 text-xs font-semibold">
-              <span className="px-2.5 py-1 bg-white border border-slate-200 rounded-md text-slate-700 shadow-sm">
-                Total: <strong className="text-indigo-600 font-bold">{staff.length}</strong>
+          {/* Staff Name Font Size Control (+ / - by 0.1px) */}
+          <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 bg-emerald-100 text-emerald-700 rounded-lg">
+                <Type className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                  Name Font Size
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  Adjusts by 0.1 px per click (Total: {staff.length})
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 bg-white px-2.5 py-1 rounded-lg border border-slate-300">
+              <button
+                type="button"
+                onClick={() => handleFontSizeChange(-0.1)}
+                title="Decrease font size by 0.1px"
+                className="text-slate-500 hover:text-emerald-600"
+              >
+                <MinusCircle className="w-4 h-4" />
+              </button>
+              <span className="text-xs font-extrabold w-12 text-center text-slate-800">
+                {nameFontSize.toFixed(1)}px
               </span>
-              <span className="px-2.5 py-1 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-md">
-                Page 1: <strong>{page1Items.length}</strong>
-              </span>
-              <span className="px-2.5 py-1 bg-sky-50 border border-sky-200 text-sky-800 rounded-md">
-                Page 2: <strong>{page2Items.length}</strong>
-              </span>
+              <button
+                type="button"
+                onClick={() => handleFontSizeChange(0.1)}
+                title="Increase font size by 0.1px"
+                className="text-slate-500 hover:text-emerald-600"
+              >
+                <PlusCircle className="w-4 h-4" />
+              </button>
             </div>
           </div>
         </div>
