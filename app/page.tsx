@@ -103,11 +103,9 @@ export default function MovementReportApp() {
   const [staff, setStaff] = useState<StaffItem[]>(DEFAULT_STAFF);
   const [frontPageCapacity, setFrontPageCapacity] = useState<number>(30);
   
-  // Font size states (numeric + editable text input)
   const [nameFontSize, setNameFontSize] = useState<number>(DEFAULT_FONT_SIZE);
   const [fontSizeInput, setFontSizeInput] = useState<string>(DEFAULT_FONT_SIZE.toFixed(1));
 
-  // Row height states (numeric + editable text input)
   const [rowHeight, setRowHeight] = useState<number>(DEFAULT_ROW_HEIGHT);
   const [rowHeightInput, setRowHeightInput] = useState<string>(DEFAULT_ROW_HEIGHT.toFixed(1));
 
@@ -117,17 +115,15 @@ export default function MovementReportApp() {
   const [newRole, setNewRole] = useState("");
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
 
-  // Storage and sync feedback states
   const [saveCacheSuccess, setSaveCacheSuccess] = useState(false);
   const [isSavingServer, setIsSavingServer] = useState(false);
   const [saveServerSuccess, setSaveServerSuccess] = useState(false);
+  const [serverDbWarning, setServerDbWarning] = useState(false);
 
-  // Password Modal State
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [inputPassword, setInputPassword] = useState("");
   const [passwordError, setPasswordError] = useState("");
 
-  // Undo / Redo history
   const [history, setHistory] = useState<AppSnapshot[]>([
     {
       staff: DEFAULT_STAFF,
@@ -161,12 +157,14 @@ export default function MovementReportApp() {
     setHistoryIndex(truncatedHistory.length);
   };
 
-  // Initial load: Priority to Server, fallback to Local Cache
   useEffect(() => {
     async function initData() {
       try {
-        const res = await fetch("/api/report");
+        const res = await fetch("/api/report", { cache: "no-store" });
         const json = await res.json();
+        if (json.persistent === false) {
+          setServerDbWarning(true);
+        }
         if (json.success && json.data) {
           const remote: AppSnapshot = json.data;
           const loadedSnapshot: AppSnapshot = {
@@ -190,7 +188,7 @@ export default function MovementReportApp() {
           return;
         }
       } catch (err) {
-        // Fallback to local cache if offline or server is empty
+        // Fallback to local cache
       }
 
       const cached = localStorage.getItem(LOCAL_STORAGE_CACHE_KEY);
@@ -225,7 +223,6 @@ export default function MovementReportApp() {
     initData();
   }, []);
 
-  // Save in Local Cache
   const handleSaveToCache = () => {
     const stateToSave: AppSnapshot = {
       staff,
@@ -240,7 +237,6 @@ export default function MovementReportApp() {
     setTimeout(() => setSaveCacheSuccess(false), 2200);
   };
 
-  // Server Save Execution Logic
   const executeServerSave = async () => {
     setIsSavingServer(true);
     try {
@@ -252,6 +248,9 @@ export default function MovementReportApp() {
         reportDay,
         reportDate
       };
+      // Also update local cache as safety backup
+      localStorage.setItem(LOCAL_STORAGE_CACHE_KEY, JSON.stringify(stateToSave));
+
       const res = await fetch("/api/report", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -259,6 +258,7 @@ export default function MovementReportApp() {
       });
       const data = await res.json();
       if (data.success) {
+        setServerDbWarning(data.persistent === false);
         setSaveServerSuccess(true);
         setTimeout(() => setSaveServerSuccess(false), 2500);
       }
@@ -269,7 +269,6 @@ export default function MovementReportApp() {
     }
   };
 
-  // Save in Server (With One-time Device Password Check)
   const handleSaveToServerClick = () => {
     const isDeviceAuthorized = localStorage.getItem(SERVER_AUTH_TOKEN_KEY) === "AUTHORIZED";
     if (isDeviceAuthorized) {
@@ -281,7 +280,6 @@ export default function MovementReportApp() {
     }
   };
 
-  // Modal Password Verification
   const handleVerifyPassword = (e: React.FormEvent) => {
     e.preventDefault();
     if (inputPassword === SERVER_SECRET_PASSWORD) {
@@ -293,7 +291,6 @@ export default function MovementReportApp() {
     }
   };
 
-  // Undo / Redo
   const handleUndo = () => {
     if (historyIndex > 0) {
       const targetIndex = historyIndex - 1;
@@ -330,7 +327,6 @@ export default function MovementReportApp() {
     }
   };
 
-  // Keyboard Shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
@@ -353,7 +349,6 @@ export default function MovementReportApp() {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  // Font Size Adjustment (+ / - 0.1px & Direct Typing)
   const handleFontSizeStep = (delta: number) => {
     const nextSize = Math.min(24, Math.max(6, Math.round((nameFontSize + delta) * 10) / 10));
     setNameFontSize(nextSize);
@@ -381,7 +376,6 @@ export default function MovementReportApp() {
     }
   };
 
-  // Row Height Adjustment (+ / - 0.1px & Direct Typing)
   const handleRowHeightStep = (delta: number) => {
     const nextHeight = Math.min(60, Math.max(14, Math.round((rowHeight + delta) * 10) / 10));
     setRowHeight(nextHeight);
@@ -409,7 +403,6 @@ export default function MovementReportApp() {
     }
   };
 
-  // Drag and Drop
   const handleDragStart = (index: number) => {
     setDraggedIndex(index);
   };
@@ -428,7 +421,6 @@ export default function MovementReportApp() {
     setDraggedIndex(null);
   };
 
-  // Add staff
   const handleAddStaff = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
@@ -447,14 +439,12 @@ export default function MovementReportApp() {
     setNewRole("");
   };
 
-  // Delete staff
   const handleDelete = (id: string) => {
     const updated = staff.filter((s) => s.id !== id);
     setStaff(updated);
     commitSnapshot(updated);
   };
 
-  // Inline editing
   const handleUpdate = (id: string, field: "name" | "role", value: string) => {
     const updated = staff.map((s) => (s.id === id ? { ...s, [field]: value } : s));
     setStaff(updated);
@@ -464,7 +454,6 @@ export default function MovementReportApp() {
     commitSnapshot(staff);
   };
 
-  // Toggle solid black divider above row
   const toggleBlackBar = (id: string) => {
     const updated = staff.map((s) =>
       s.id === id ? { ...s, hasBlackBarAbove: !s.hasBlackBarAbove } : s
@@ -473,7 +462,6 @@ export default function MovementReportApp() {
     commitSnapshot(updated);
   };
 
-  // Reset
   const handleReset = () => {
     setStaff(DEFAULT_STAFF);
     setFrontPageCapacity(30);
@@ -493,17 +481,20 @@ export default function MovementReportApp() {
   const renderTable = (items: StaffItem[], startIndex: number, isFirstPage: boolean) => (
     <table className="w-full border-collapse border-[1.5px] border-black text-[10.5px] font-sans">
       <thead>
-        {/* Only 1st page renders MOVEMENT REPORT (in the left box of DAY) and DAY/DATE header row */}
+        {/* MOVEMENT REPORT, DAY, DATE row with exact same height as other rows */}
         {isFirstPage && (
-          <tr className="border-b-[1.5px] border-black text-xs font-bold text-black">
+          <tr
+            style={{ height: `${rowHeight}px` }}
+            className="border-b-[1.5px] border-black text-xs font-bold text-black"
+          >
             <th className="no-print border-r border-black p-0 w-7 bg-slate-100"></th>
             <th
               colSpan={2}
-              className="border-r border-black text-center font-black tracking-wide text-xs py-1.5 px-1 uppercase text-black"
+              className="border-r border-black text-center font-black tracking-wide text-xs px-1 py-0 uppercase text-black"
             >
               MOVEMENT REPORT
             </th>
-            <th colSpan={4} className="border-r border-black text-left px-2 py-1.5">
+            <th colSpan={4} className="border-r border-black text-left px-2 py-0">
               DAY:{" "}
               <input
                 type="text"
@@ -513,7 +504,7 @@ export default function MovementReportApp() {
                 className="bg-transparent outline-none font-normal w-28 focus:bg-amber-100 text-black border-none p-0 ml-1"
               />
             </th>
-            <th colSpan={4} className="border-r border-black text-left px-2 py-1.5">
+            <th colSpan={4} className="border-r border-black text-left px-2 py-0">
               DATE:{" "}
               <input
                 type="text"
@@ -527,20 +518,23 @@ export default function MovementReportApp() {
           </tr>
         )}
 
-        {/* Column Headers */}
-        <tr className="border-b-[1.5px] border-black bg-slate-50 print:bg-transparent font-bold text-center text-black">
-          <th className="no-print w-7 border-r border-black p-1">#</th>
-          <th className="w-10 border-r border-black p-1">Sl. No</th>
-          <th className="w-48 sm:w-52 border-r border-black p-1 text-left px-2">Name of Person</th>
-          <th className="w-12 border-r border-black p-1">In Time</th>
-          <th className="w-12 border-r border-black p-1">Out Time</th>
-          <th className="w-12 border-r border-black p-1">In Time</th>
-          <th className="w-12 border-r border-black p-1">Out Time</th>
-          <th className="w-12 border-r border-black p-1">In Time</th>
-          <th className="w-12 border-r border-black p-1">Out Time</th>
-          <th className="w-10 border-r border-black p-1">In</th>
-          <th className="w-10 border-black p-1">Out</th>
-          <th className="no-print w-16 border-l border-black p-1">Action</th>
+        {/* Column Headers row with exact same height as other rows & "Name of Person" centered */}
+        <tr
+          style={{ height: `${rowHeight}px` }}
+          className="border-b-[1.5px] border-black bg-slate-50 print:bg-transparent font-bold text-center text-black"
+        >
+          <th className="no-print w-7 border-r border-black px-1 py-0">#</th>
+          <th className="w-10 border-r border-black px-1 py-0">Sl. No</th>
+          <th className="w-48 sm:w-52 border-r border-black px-2 py-0 text-center">Name of Person</th>
+          <th className="w-12 border-r border-black px-1 py-0">In Time</th>
+          <th className="w-12 border-r border-black px-1 py-0">Out Time</th>
+          <th className="w-12 border-r border-black px-1 py-0">In Time</th>
+          <th className="w-12 border-r border-black px-1 py-0">Out Time</th>
+          <th className="w-12 border-r border-black px-1 py-0">In Time</th>
+          <th className="w-12 border-r border-black px-1 py-0">Out Time</th>
+          <th className="w-10 border-r border-black px-1 py-0">In</th>
+          <th className="w-10 border-black px-1 py-0">Out</th>
+          <th className="no-print w-16 border-l border-black px-1 py-0">Action</th>
         </tr>
       </thead>
       <tbody>
@@ -550,7 +544,6 @@ export default function MovementReportApp() {
 
           return (
             <React.Fragment key={item.id}>
-              {/* Solid Black Divider Row */}
               {item.hasBlackBarAbove && (
                 <tr className="black-divider-row bg-black h-3.5 print:h-3">
                   <td className="no-print bg-black border border-black p-0 h-3.5"></td>
@@ -571,17 +564,14 @@ export default function MovementReportApp() {
                     : "hover:bg-slate-50 print:hover:bg-transparent"
                 }`}
               >
-                {/* Drag Handle */}
                 <td className="no-print border-r border-black text-center cursor-grab active:cursor-grabbing px-1 py-0 text-slate-400 hover:text-slate-700">
                   <GripVertical className="w-4 h-4 mx-auto" />
                 </td>
 
-                {/* Auto Sequence Serial Number */}
                 <td className="border-r border-black text-center font-bold px-1 py-0 text-black">
                   {globalIndex + 1}
                 </td>
 
-                {/* Name & Role: 1 space on left side of name, adjustable font size, tight brackets, space on right side */}
                 <td className="border-r border-black px-1.5 py-0 font-semibold text-black">
                   <div
                     className="flex items-center"
@@ -617,7 +607,6 @@ export default function MovementReportApp() {
                   </div>
                 </td>
 
-                {/* Blank Time Slot Cells */}
                 <td className="border-r border-black p-0"></td>
                 <td className="border-r border-black p-0"></td>
                 <td className="border-r border-black p-0"></td>
@@ -627,7 +616,6 @@ export default function MovementReportApp() {
                 <td className="border-r border-black p-0"></td>
                 <td className="border-black p-0"></td>
 
-                {/* Actions */}
                 <td className="no-print border-l border-black px-1 py-0 text-center">
                   <div className="flex items-center justify-center gap-1">
                     <button
@@ -664,7 +652,6 @@ export default function MovementReportApp() {
     <div className="min-h-screen py-6 px-3 sm:px-6 max-w-5xl mx-auto">
       {/* ================= CONTROLS (NO-PRINT) ================= */}
       <div className="no-print bg-white p-5 rounded-2xl shadow-lg border border-slate-200 mb-8 space-y-4">
-        {/* Top Header & Save Actions */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
             <h1 className="text-lg font-black text-slate-800 tracking-wide uppercase flex items-center gap-2">
@@ -677,7 +664,6 @@ export default function MovementReportApp() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Undo / Redo */}
             <button
               onClick={handleUndo}
               disabled={historyIndex <= 0}
@@ -703,7 +689,6 @@ export default function MovementReportApp() {
               <Redo2 className="w-4 h-4" />
             </button>
 
-            {/* Save in Local Cache */}
             <button
               onClick={handleSaveToCache}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition border ${
@@ -711,7 +696,6 @@ export default function MovementReportApp() {
                   ? "bg-emerald-600 border-emerald-600 text-white"
                   : "bg-slate-50 border-slate-300 hover:bg-slate-100 text-slate-700"
               }`}
-              title="Save to local browser cache"
             >
               {saveCacheSuccess ? (
                 <>
@@ -724,7 +708,6 @@ export default function MovementReportApp() {
               )}
             </button>
 
-            {/* Save in Server */}
             <button
               onClick={handleSaveToServerClick}
               disabled={isSavingServer}
@@ -733,7 +716,6 @@ export default function MovementReportApp() {
                   ? "bg-emerald-600 text-white"
                   : "bg-indigo-600 hover:bg-indigo-700 text-white"
               }`}
-              title="Save directly to server database (Ctrl+S)"
             >
               {isSavingServer ? (
                 <>
@@ -750,7 +732,6 @@ export default function MovementReportApp() {
               )}
             </button>
 
-            {/* Reset */}
             <button
               onClick={handleReset}
               className="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center gap-1 transition"
@@ -758,7 +739,6 @@ export default function MovementReportApp() {
               <RotateCcw className="w-3.5 h-3.5" /> Reset
             </button>
 
-            {/* Export */}
             <button
               onClick={() => window.print()}
               className="px-4 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-black rounded-lg shadow flex items-center gap-1.5 transition"
@@ -768,9 +748,24 @@ export default function MovementReportApp() {
           </div>
         </div>
 
-        {/* Front Page Capacity, Font Size (Typeable), and Row Height (0.1px + Typeable) Controls */}
+        {/* Warning banner if Vercel Database is not connected yet */}
+        {serverDbWarning && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2 rounded-lg text-[11px] flex items-center justify-between gap-2">
+            <span>
+              <strong>নোট:</strong> স্থায়ীভাবে সার্ভারে সেভ রাখতে Vercel ড্যাশবোর্ডের <strong>Storage</strong> থেকে ফ্রি <strong>Upstash Redis</strong> ডাটাবেস যুক্ত করুন।
+            </span>
+            <button
+              onClick={() => setServerDbWarning(false)}
+              className="text-amber-600 hover:text-amber-900 font-bold"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {/* Controls Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {/* 1. Front Page Capacity Control */}
+          {/* 1. Front Page Capacity */}
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg">
@@ -815,7 +810,7 @@ export default function MovementReportApp() {
             </div>
           </div>
 
-          {/* 2. Name Font Size Control (+ / - by 0.1px + Typeable Input) */}
+          {/* 2. Font Size */}
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <div className="p-2 bg-emerald-100 text-emerald-700 rounded-lg">
@@ -835,7 +830,6 @@ export default function MovementReportApp() {
               <button
                 type="button"
                 onClick={() => handleFontSizeStep(-0.1)}
-                title="Decrease font size by 0.1px"
                 className="text-slate-500 hover:text-emerald-600"
               >
                 <MinusCircle className="w-4 h-4" />
@@ -853,7 +847,6 @@ export default function MovementReportApp() {
                       commitFontSizeTyping();
                     }
                   }}
-                  aria-label="Font size in pixels"
                   className="w-10 text-xs font-extrabold text-center text-slate-800 bg-transparent outline-none focus:bg-emerald-50 rounded"
                 />
                 <span className="text-[10px] font-semibold text-slate-400">px</span>
@@ -861,7 +854,6 @@ export default function MovementReportApp() {
               <button
                 type="button"
                 onClick={() => handleFontSizeStep(0.1)}
-                title="Increase font size by 0.1px"
                 className="text-slate-500 hover:text-emerald-600"
               >
                 <PlusCircle className="w-4 h-4" />
@@ -869,7 +861,7 @@ export default function MovementReportApp() {
             </div>
           </div>
 
-          {/* 3. Row Height Control (+ / - by 0.1px + Typeable Input) */}
+          {/* 3. Row Height */}
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <div className="p-2 bg-amber-100 text-amber-700 rounded-lg">
@@ -889,7 +881,6 @@ export default function MovementReportApp() {
               <button
                 type="button"
                 onClick={() => handleRowHeightStep(-0.1)}
-                title="Decrease row height by 0.1px"
                 className="text-slate-500 hover:text-amber-600"
               >
                 <MinusCircle className="w-4 h-4" />
@@ -907,7 +898,6 @@ export default function MovementReportApp() {
                       commitRowHeightTyping();
                     }
                   }}
-                  aria-label="Row height in pixels"
                   className="w-10 text-xs font-extrabold text-center text-slate-800 bg-transparent outline-none focus:bg-amber-50 rounded"
                 />
                 <span className="text-[10px] font-semibold text-slate-400">px</span>
@@ -915,7 +905,6 @@ export default function MovementReportApp() {
               <button
                 type="button"
                 onClick={() => handleRowHeightStep(0.1)}
-                title="Increase row height by 0.1px"
                 className="text-slate-500 hover:text-amber-600"
               >
                 <PlusCircle className="w-4 h-4" />
@@ -960,7 +949,7 @@ export default function MovementReportApp() {
       {/* ================= ONE-TIME PASSWORD MODAL ================= */}
       {isPasswordModalOpen && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 relative border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 relative border border-slate-200">
             <button
               onClick={() => setIsPasswordModalOpen(false)}
               className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-1"
@@ -1021,23 +1010,19 @@ export default function MovementReportApp() {
 
       {/* ================= PRINTABLE DOCUMENT ================= */}
       <div className="space-y-10 print:space-y-0">
-        
-        {/* ================= PAGE 1 ================= */}
+        {/* PAGE 1 */}
         <section className="print-page bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
-          {/* Box around 1st Half and 2nd Half (Page 1 Only) */}
           <div className="border-[1.5px] border-black px-3 py-1.5 flex justify-between items-center text-xs font-bold text-black mb-3">
             <span>1st Half....................................................</span>
             <span>2nd Half......................................................</span>
           </div>
 
-          {/* School Name (Page 1 Only) */}
           <div className="text-center mb-2">
             <h1 className="text-xl sm:text-2xl font-black tracking-widest text-black uppercase">
               KHARAGPUR VISION ACADEMY
             </h1>
           </div>
 
-          {/* Page 1 Table */}
           {renderTable(page1Items, 0, true)}
 
           <div className="no-print mt-3 text-right text-[11px] text-slate-400 font-semibold">
@@ -1045,10 +1030,9 @@ export default function MovementReportApp() {
           </div>
         </section>
 
-        {/* ================= PAGE 2 (CONT.) ================= */}
+        {/* PAGE 2 */}
         {page2Items.length > 0 && (
           <section className="print-page bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
-            {/* Directly begins with column headers */}
             {renderTable(page2Items, frontPageCapacity, false)}
 
             <div className="no-print mt-3 text-right text-[11px] text-slate-400 font-semibold">
