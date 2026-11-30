@@ -248,6 +248,7 @@ export default function MovementReportApp() {
         reportDay,
         reportDate
       };
+      // Also update local cache as safety backup
       localStorage.setItem(LOCAL_STORAGE_CACHE_KEY, JSON.stringify(stateToSave));
 
       const res = await fetch("/api/report", {
@@ -480,6 +481,7 @@ export default function MovementReportApp() {
   const renderTable = (items: StaffItem[], startIndex: number, isFirstPage: boolean) => (
     <table className="w-full border-collapse border-[1.5px] border-black text-[10.5px] font-sans">
       <thead>
+        {/* MOVEMENT REPORT, DAY, DATE row with exact same height as other rows */}
         {isFirstPage && (
           <tr
             style={{ height: `${rowHeight}px` }}
@@ -516,6 +518,7 @@ export default function MovementReportApp() {
           </tr>
         )}
 
+        {/* Column Headers row with exact same height as other rows & "Name of Person" centered */}
         <tr
           style={{ height: `${rowHeight}px` }}
           className="border-b-[1.5px] border-black bg-slate-50 print:bg-transparent font-bold text-center text-black"
@@ -569,7 +572,6 @@ export default function MovementReportApp() {
                   {globalIndex + 1}
                 </td>
 
-                {/* Role-এর ডান পাশে আরও ৩px বাড়তি গ্যাপ (mr-[11px]) */}
                 <td className="border-r border-black px-1.5 py-0 font-semibold text-black">
                   <div
                     className="flex items-center"
@@ -587,11 +589,11 @@ export default function MovementReportApp() {
                     />
 
                     {trimmedRole !== "" ? (
-                      <span className="font-normal text-slate-800 print:text-black whitespace-nowrap inline-flex items-center mr-[11px] leading-none">
+                      <span className="font-normal text-slate-800 print:text-black whitespace-nowrap inline-flex items-center mr-2 leading-none">
                         ({trimmedRole})
                       </span>
                     ) : (
-                      <span className="no-print opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity mr-[11px]">
+                      <span className="no-print opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity mr-2">
                         <input
                           type="text"
                           placeholder="+role"
@@ -746,6 +748,7 @@ export default function MovementReportApp() {
           </div>
         </div>
 
+        {/* Warning banner if Vercel Databasee is not connected yet */}
         {serverDbWarning && (
           <div className="bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2 rounded-lg text-[11px] flex items-center justify-between gap-2">
             <span>
@@ -1009,8 +1012,7 @@ export default function MovementReportApp() {
       <div className="space-y-10 print:space-y-0">
         {/* PAGE 1 */}
         <section className="print-page bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
-          {/* 1st Half ও 2nd Half বক্সের উচ্চতা আরও ৪px বাড়ানো হয়েছে (py-2) */}
-          <div className="border-[1.5px] border-black px-3 py-2 flex justify-between items-center text-xs font-bold text-black mb-3">
+          <div className="border-[1.5px] border-black px-3 py-1.5 flex justify-between items-center text-xs font-bold text-black mb-3">
             <span>1st Half....................................................</span>
             <span>2nd Half......................................................</span>
           </div>
@@ -1031,10 +1033,7 @@ export default function MovementReportApp() {
         {/* PAGE 2 */}
         {page2Items.length > 0 && (
           <section className="print-page bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
-            {/* ২য় পেজের উপরে ৩px বাড়তি গ্যাপ */}
-            <div className="pt-[3px]">
-              {renderTable(page2Items, frontPageCapacity, false)}
-            </div>
+            {renderTable(page2Items, frontPageCapacity, false)}
 
             <div className="no-print mt-3 text-right text-[11px] text-slate-400 font-semibold">
               Page 2 (Rows {frontPageCapacity + 1} to {staff.length})
