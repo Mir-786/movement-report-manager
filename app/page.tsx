@@ -748,7 +748,7 @@ export default function MovementReportApp() {
           </div>
         </div>
 
-        {/* Warning banner if Vercel Database is not connected yet */}
+        {/* Warning banner if Vercel Databasee is not connected yet */}
         {serverDbWarning && (
           <div className="bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2 rounded-lg text-[11px] flex items-center justify-between gap-2">
             <span>
