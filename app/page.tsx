@@ -440,6 +440,10 @@ export default function MovementReportApp() {
   };
 
   const handleDelete = (id: string) => {
+    const person = staff.find((s) => s.id === id);
+    if (!person) return;
+    const confirmed = window.confirm(`"${person.name}"-কে তালিকা থেকে Delete করতে চান?`);
+    if (!confirmed) return;
     const updated = staff.filter((s) => s.id !== id);
     setStaff(updated);
     commitSnapshot(updated);
@@ -1012,7 +1016,7 @@ export default function MovementReportApp() {
       <div className="space-y-10 print:space-y-0">
         {/* PAGE 1 */}
         <section className="print-page bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
-          <div className="border-[1.5px] border-black px-3 py-1.5 flex justify-between items-center text-xs font-bold text-black mb-3">
+          <div className="w-[calc(100%+12px)] -ml-[6px] border-[1.5px] border-black px-4 py-2 flex flex-col items-start gap-1 text-xs font-bold text-black mb-3">
             <span>1st Half....................................................</span>
             <span>2nd Half......................................................</span>
           </div>
@@ -1032,7 +1036,7 @@ export default function MovementReportApp() {
 
         {/* PAGE 2 */}
         {page2Items.length > 0 && (
-          <section className="print-page bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
+          <section className="print-page bg-white px-6 pt-10 pb-6 sm:px-8 sm:pt-12 sm:pb-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:px-0 print:pt-[12mm] print:pb-0">
             {renderTable(page2Items, frontPageCapacity, false)}
 
             <div className="no-print mt-3 text-right text-[11px] text-slate-400 font-semibold">
