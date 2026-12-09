@@ -20,7 +20,8 @@ import {
   Lock,
   X,
   Type,
-  Rows3
+  Rows3,
+  Copy
 } from "lucide-react";
 
 interface StaffItem {
@@ -428,7 +429,7 @@ export default function MovementReportApp() {
       ...staff,
       {
         id: Date.now().toString(),
-        name: newName.trim().toUpperCase(),
+        name: newName.trim(),
         role: newRole.trim(),
         hasBlackBarAbove: false
       }
@@ -447,6 +448,21 @@ export default function MovementReportApp() {
     const updated = staff.filter((s) => s.id !== id);
     setStaff(updated);
     commitSnapshot(updated);
+  };
+
+  const handleCopyText = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = value;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
   };
 
   const handleUpdate = (id: string, field: "name" | "role", value: string) => {
@@ -589,8 +605,17 @@ export default function MovementReportApp() {
                       onChange={(e) => handleUpdate(item.id, "name", e.target.value)}
                       onBlur={handleBlurCommit}
                       style={{ fontSize: `${nameFontSize}px` }}
-                      className="w-full bg-transparent outline-none focus:bg-amber-100 uppercase font-semibold leading-none"
+                      className="min-w-0 flex-1 bg-transparent outline-none focus:bg-amber-100 font-semibold leading-none"
                     />
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText(item.name)}
+                      title="Copy Name"
+                      aria-label={`Copy name ${item.name}`}
+                      className="no-print shrink-0 ml-0.5 p-0.5 text-slate-400 hover:text-indigo-600"
+                    >
+                      <Copy className="w-3 h-3" />
+                    </button>
 
                     <input
                       type="text"
@@ -601,6 +626,15 @@ export default function MovementReportApp() {
                       onBlur={handleBlurCommit}
                       className="no-print w-20 min-w-0 ml-1 text-[9px] bg-slate-100 focus:bg-amber-100 rounded px-1 py-0.5 outline-none text-center font-normal"
                     />
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText(item.role)}
+                      title="Copy Role"
+                      aria-label={`Copy role for ${item.name}`}
+                      className="no-print shrink-0 ml-0.5 p-0.5 text-slate-400 hover:text-indigo-600"
+                    >
+                      <Copy className="w-3 h-3" />
+                    </button>
                     {trimmedRole !== "" && (
                       <span className="hidden print:inline font-normal text-black whitespace-nowrap ml-1 leading-none">
                         ({trimmedRole})
@@ -924,7 +958,7 @@ export default function MovementReportApp() {
               placeholder="Full Name"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-md outline-none focus:ring-2 focus:ring-indigo-500 uppercase font-medium"
+              className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-md outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
             />
           </div>
           <div className="w-44">
