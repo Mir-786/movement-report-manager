@@ -592,20 +592,18 @@ export default function MovementReportApp() {
                       className="w-full bg-transparent outline-none focus:bg-amber-100 uppercase font-semibold leading-none"
                     />
 
-                    {trimmedRole !== "" ? (
-                      <span className="font-normal text-slate-800 print:text-black whitespace-nowrap inline-flex items-center mr-2 leading-none">
+                    <input
+                      type="text"
+                      aria-label={`Role for ${item.name}`}
+                      placeholder="Role"
+                      value={item.role}
+                      onChange={(e) => handleUpdate(item.id, "role", e.target.value)}
+                      onBlur={handleBlurCommit}
+                      className="no-print w-20 min-w-0 ml-1 text-[9px] bg-slate-100 focus:bg-amber-100 rounded px-1 py-0.5 outline-none text-center font-normal"
+                    />
+                    {trimmedRole !== "" && (
+                      <span className="hidden print:inline font-normal text-black whitespace-nowrap ml-1 leading-none">
                         ({trimmedRole})
-                      </span>
-                    ) : (
-                      <span className="no-print opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity mr-2">
-                        <input
-                          type="text"
-                          placeholder="+role"
-                          value={item.role}
-                          onChange={(e) => handleUpdate(item.id, "role", e.target.value.trim())}
-                          onBlur={handleBlurCommit}
-                          className="w-12 text-[9px] bg-slate-100 rounded px-1 outline-none text-center"
-                        />
                       </span>
                     )}
                   </div>
@@ -1016,9 +1014,9 @@ export default function MovementReportApp() {
       <div className="space-y-10 print:space-y-0">
         {/* PAGE 1 */}
         <section className="print-page bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
-          <div className="w-[calc(100%+12px)] -ml-[6px] border-[1.5px] border-black px-4 py-2 flex flex-col items-start gap-1 text-xs font-bold text-black mb-3">
-            <span>1st Half....................................................2nd Half......................................................</span>
-            <span></span>
+          <div className="w-[calc(100%+32px)] -ml-[16px] border-[1.5px] border-black px-4 py-2 flex flex-col items-start gap-1 text-xs font-bold text-black mb-3">
+            <span>1st Half....................................................</span>
+            <span>2nd Half......................................................</span>
           </div>
 
           <div className="text-center mb-2">
