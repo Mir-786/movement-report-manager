@@ -1049,8 +1049,8 @@ export default function MovementReportApp() {
         {/* PAGE 1 */}
         <section className="print-page bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
           <div className="w-[calc(100%+32px)] -ml-[16px] border-[1.5px] border-black px-4 py-2 flex flex-col items-start gap-1 text-xs font-bold text-black mb-3">
-            <span>1st Half....................................................</span>
-            <span>2nd Half......................................................</span>
+            <span>1st Half....................................................   2nd Half......................................................</span>
+            <span></span>
           </div>
 
           <div className="text-center mb-2">
