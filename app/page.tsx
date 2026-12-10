@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { 
   GripVertical, 
   Trash2, 
@@ -115,6 +115,44 @@ export default function MovementReportApp() {
   const [newRole, setNewRole] = useState("");
   const [newSlNo, setNewSlNo] = useState("");
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+
+  // Movable/resizable academy stamp on the printable first page.
+  const [sealPosition, setSealPosition] = useState({ x: 82, y: 3 });
+  const [sealSize, setSealSize] = useState(68);
+  const [sealAction, setSealAction] = useState<"move" | "resize" | null>(null);
+  const sealPageRef = useRef<HTMLElement | null>(null);
+  const sealPointerStart = useRef({ x: 0, y: 0, left: 0, top: 0, size: 68 });
+
+  const startSealAction = (action: "move" | "resize", e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    sealPointerStart.current = {
+      x: e.clientX,
+      y: e.clientY,
+      left: sealPosition.x,
+      top: sealPosition.y,
+      size: sealSize
+    };
+    setSealAction(action);
+  };
+
+  const updateSealAction = (e: React.PointerEvent) => {
+    if (!sealAction || !sealPageRef.current) return;
+    const bounds = sealPageRef.current.getBoundingClientRect();
+    const dx = e.clientX - sealPointerStart.current.x;
+    const dy = e.clientY - sealPointerStart.current.y;
+    if (sealAction === "move") {
+      setSealPosition({
+        x: Math.max(0, Math.min(100 - (sealSize / bounds.width) * 100, sealPointerStart.current.left + (dx / bounds.width) * 100)),
+        y: Math.max(0, Math.min(100 - (sealSize / bounds.height) * 100, sealPointerStart.current.top + (dy / bounds.height) * 100))
+      });
+    } else {
+      setSealSize(Math.max(28, Math.min(180, sealPointerStart.current.size + dx)));
+    }
+  };
+
+  const stopSealAction = () => setSealAction(null);
 
   const [saveCacheSuccess, setSaveCacheSuccess] = useState(false);
   const [isSavingServer, setIsSavingServer] = useState(false);
@@ -1031,7 +1069,7 @@ export default function MovementReportApp() {
       {/* ================= PRINTABLE DOCUMENT ================= */}
       <div className="space-y-10 print:space-y-0">
         {/* PAGE 1 */}
-        <section className="print-page bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
+        <section ref={sealPageRef} className="print-page relative bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
           <div className="w-[calc(100%+32px)] -ml-[16px] border-[1.5px] border-black px-4 py-2 flex flex-col items-start gap-1 text-xs font-bold text-black mb-3">
             <span>1st Half.....................................................................................   2nd Half......................................................</span>
           </div>
@@ -1040,12 +1078,35 @@ export default function MovementReportApp() {
             <h1 className="text-xl sm:text-2xl font-black tracking-widest text-black uppercase">
               KHARAGPUR VISION ACADEMY
             </h1>
-            <img
-              src="/academy-seal.png"
-              alt="Academy seal"
-              className="absolute right-0 top-1/2 -translate-y-1/2 w-14 h-14 sm:w-[68px] sm:h-[68px] object-contain"
-            />
+
           </div>
+
+            <div
+              className="absolute z-[100] touch-none select-none cursor-move"
+              style={{ left: `${sealPosition.x}%`, top: `${sealPosition.y}%`, width: `${sealSize}px`, height: `${sealSize}px` }}
+              onPointerDown={(e) => startSealAction("move", e)}
+              onPointerMove={updateSealAction}
+              onPointerUp={stopSealAction}
+              onPointerCancel={stopSealAction}
+              title="Drag to move stamp; use the corner handle to resize"
+            >
+              <img
+                src="/academy-seal.png"
+                alt="Academy seal"
+                draggable={false}
+                className="pointer-events-none w-full h-full object-contain"
+              />
+              <span className="no-print absolute -inset-1 border border-dashed border-indigo-500 rounded-sm pointer-events-none" />
+              <button
+                type="button"
+                aria-label="Resize academy stamp"
+                className="no-print absolute -right-2 -bottom-2 z-[101] w-5 h-5 rounded-full bg-indigo-600 border-2 border-white shadow cursor-nwse-resize touch-none"
+                onPointerDown={(e) => startSealAction("resize", e)}
+                onPointerMove={updateSealAction}
+                onPointerUp={stopSealAction}
+                onPointerCancel={stopSealAction}
+              />
+            </div>
 
           {renderTable(page1Items, 0, true)}
 
