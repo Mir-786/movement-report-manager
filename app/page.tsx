@@ -39,6 +39,8 @@ interface AppSnapshot {
   rowHeight: number;
   reportDay: string;
   reportDate: string;
+  sealPosition?: { x: number; y: number };
+  sealSize?: number;
 }
 
 const DEFAULT_STAFF: StaffItem[] = [
@@ -122,6 +124,7 @@ export default function MovementReportApp() {
   const [sealPosition, setSealPosition] = useState({ x: 82, y: 3 });
   const [sealSize, setSealSize] = useState(68);
   const [sealHidden, setSealHidden] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [sealAction, setSealAction] = useState<"move" | "resize" | null>(null);
   const sealPageRef = useRef<HTMLElement | null>(null);
   const sealPointerStart = useRef({ x: 0, y: 0, left: 0, top: 0, size: 68 });
@@ -216,8 +219,12 @@ export default function MovementReportApp() {
             nameFontSize: remote.nameFontSize || DEFAULT_FONT_SIZE,
             rowHeight: remote.rowHeight || DEFAULT_ROW_HEIGHT,
             reportDay: remote.reportDay || "",
-            reportDate: remote.reportDate || ""
+            reportDate: remote.reportDate || "",
+            sealPosition: remote.sealPosition || { x: 82, y: 3 },
+            sealSize: remote.sealSize || 68
           };
+          setSealPosition(loadedSnapshot.sealPosition!);
+          setSealSize(loadedSnapshot.sealSize!);
           setStaff(loadedSnapshot.staff);
           setFrontPageCapacity(loadedSnapshot.frontPageCapacity);
           setNameFontSize(loadedSnapshot.nameFontSize);
@@ -228,6 +235,7 @@ export default function MovementReportApp() {
           setReportDate(loadedSnapshot.reportDate);
           setHistory([loadedSnapshot]);
           setHistoryIndex(0);
+          setIsInitialLoading(false);
           return;
         }
       } catch (err) {
@@ -245,8 +253,12 @@ export default function MovementReportApp() {
               nameFontSize: parsed.nameFontSize || DEFAULT_FONT_SIZE,
               rowHeight: parsed.rowHeight || DEFAULT_ROW_HEIGHT,
               reportDay: parsed.reportDay || "",
-              reportDate: parsed.reportDate || ""
+              reportDate: parsed.reportDate || "",
+              sealPosition: parsed.sealPosition || { x: 82, y: 3 },
+              sealSize: parsed.sealSize || 68
             };
+            setSealPosition(loadedSnapshot.sealPosition!);
+            setSealSize(loadedSnapshot.sealSize!);
             setStaff(loadedSnapshot.staff);
             setFrontPageCapacity(loadedSnapshot.frontPageCapacity);
             setNameFontSize(loadedSnapshot.nameFontSize);
@@ -262,6 +274,7 @@ export default function MovementReportApp() {
           console.error("Local cache load failed:", e);
         }
       }
+      setIsInitialLoading(false);
     }
     initData();
   }, []);
@@ -273,7 +286,9 @@ export default function MovementReportApp() {
       nameFontSize,
       rowHeight,
       reportDay,
-      reportDate
+      reportDate,
+      sealPosition,
+      sealSize
     };
     localStorage.setItem(LOCAL_STORAGE_CACHE_KEY, JSON.stringify(stateToSave));
     setSaveCacheSuccess(true);
@@ -289,7 +304,9 @@ export default function MovementReportApp() {
         nameFontSize,
         rowHeight,
         reportDay,
-        reportDate
+        reportDate,
+        sealPosition,
+        sealSize
       };
       // Also update local cache as safety backup
       localStorage.setItem(LOCAL_STORAGE_CACHE_KEY, JSON.stringify(stateToSave));
@@ -697,6 +714,16 @@ export default function MovementReportApp() {
     </table>
   );
 
+  if (isInitialLoading) {
+    return (
+      <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-slate-950 text-white">
+        <div className="h-12 w-12 rounded-full border-4 border-white/20 border-t-indigo-400 animate-spin" />
+        <h2 className="mt-5 text-lg font-bold tracking-wide">Loading Movement Report</h2>
+        <p className="mt-2 text-sm text-slate-300">Please wait while data is loading from server...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen py-6 px-3 sm:px-6 max-w-5xl mx-auto">
       {/* ================= CONTROLS (NO-PRINT) ================= */}
@@ -1083,7 +1110,8 @@ export default function MovementReportApp() {
         {/* PAGE 1 */}
         <section ref={sealPageRef} className="print-page relative bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
           <div className="w-[calc(100%+32px)] -ml-[16px] border-[1.5px] border-black px-4 py-1.5 flex flex-col items-start gap-0 text-xs font-bold text-black mb-1">
-            <span>1st Half.....................................................................................   2nd Half......................................................</span>
+            <span>1st Half....................................................</span>
+            <span>2nd Half......................................................</span>
           </div>
 
           <div className="relative text-center mb-1 min-h-[48px] flex items-center justify-center">
