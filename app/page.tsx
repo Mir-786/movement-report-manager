@@ -1110,7 +1110,7 @@ export default function MovementReportApp() {
         {/* PAGE 1 */}
         <section ref={sealPageRef} className="print-page relative bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
           <div className="w-[calc(100%+32px)] -ml-[16px] border-[1.5px] border-black px-4 py-1.5 flex flex-col items-start gap-0 text-xs font-bold text-black mb-1">
-            <span>1st Half:&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;   2nd Half: </span>
+            <span>1st Half:&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;   2nd Half: </span>
           </div>
 
           <div className="relative text-center mb-1 min-h-[48px] flex items-center justify-center">
