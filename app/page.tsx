@@ -20,7 +20,9 @@ import {
   Lock,
   X,
   Type,
-  Rows3
+  Rows3,
+  Eye,
+  EyeOff
 } from "lucide-react";
 
 interface StaffItem {
@@ -119,6 +121,7 @@ export default function MovementReportApp() {
   // Movable/resizable academy stamp on the printable first page.
   const [sealPosition, setSealPosition] = useState({ x: 82, y: 3 });
   const [sealSize, setSealSize] = useState(68);
+  const [sealHidden, setSealHidden] = useState(false);
   const [sealAction, setSealAction] = useState<"move" | "resize" | null>(null);
   const sealPageRef = useRef<HTMLElement | null>(null);
   const sealPointerStart = useRef({ x: 0, y: 0, left: 0, top: 0, size: 68 });
@@ -143,9 +146,10 @@ export default function MovementReportApp() {
     const dx = e.clientX - sealPointerStart.current.x;
     const dy = e.clientY - sealPointerStart.current.y;
     if (sealAction === "move") {
+      // Allow the stamp to travel beyond the page edges (up to half a page).
       setSealPosition({
-        x: Math.max(0, Math.min(100 - (sealSize / bounds.width) * 100, sealPointerStart.current.left + (dx / bounds.width) * 100)),
-        y: Math.max(0, Math.min(100 - (sealSize / bounds.height) * 100, sealPointerStart.current.top + (dy / bounds.height) * 100))
+        x: Math.max(-50, Math.min(150, sealPointerStart.current.left + (dx / bounds.width) * 100)),
+        y: Math.max(-50, Math.min(150, sealPointerStart.current.top + (dy / bounds.height) * 100))
       });
     } else {
       setSealSize(Math.max(28, Math.min(180, sealPointerStart.current.size + dx)));
@@ -785,6 +789,14 @@ export default function MovementReportApp() {
             </button>
 
             <button
+              onClick={() => setSealHidden((hidden) => !hidden)}
+              className="px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg flex items-center gap-1.5 transition"
+              title={sealHidden ? "Show academy stamp" : "Hide academy stamp"}
+            >
+              {sealHidden ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+              {sealHidden ? "Show Stamp" : "Hide Stamp"}
+            </button>
+            <button
               onClick={() => window.print()}
               className="px-4 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-black rounded-lg shadow flex items-center gap-1.5 transition"
             >
@@ -1070,18 +1082,19 @@ export default function MovementReportApp() {
       <div className="space-y-10 print:space-y-0">
         {/* PAGE 1 */}
         <section ref={sealPageRef} className="print-page relative bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
-          <div className="w-[calc(100%+32px)] -ml-[16px] border-[1.5px] border-black px-4 py-2 flex flex-col items-start gap-1 text-xs font-bold text-black mb-3">
-            <span>1st Half.....................................................................................   2nd Half......................................................</span>
+          <div className="w-[calc(100%+32px)] -ml-[16px] border-[1.5px] border-black px-4 py-1.5 flex flex-col items-start gap-0 text-xs font-bold text-black mb-1">
+            <span>1st Half....................................................</span>
+            <span>2nd Half......................................................</span>
           </div>
 
-          <div className="relative text-center mb-2 min-h-[58px] flex items-center justify-center">
+          <div className="relative text-center mb-1 min-h-[48px] flex items-center justify-center">
             <h1 className="text-xl sm:text-2xl font-black tracking-widest text-black uppercase">
               KHARAGPUR VISION ACADEMY
             </h1>
 
           </div>
 
-            <div
+            {!sealHidden && <div
               className="absolute z-[100] touch-none select-none cursor-move"
               style={{ left: `${sealPosition.x}%`, top: `${sealPosition.y}%`, width: `${sealSize}px`, height: `${sealSize}px` }}
               onPointerDown={(e) => startSealAction("move", e)}
@@ -1106,7 +1119,7 @@ export default function MovementReportApp() {
                 onPointerUp={stopSealAction}
                 onPointerCancel={stopSealAction}
               />
-            </div>
+            </div>}
 
           {renderTable(page1Items, 0, true)}
 
