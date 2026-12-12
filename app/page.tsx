@@ -18,7 +18,6 @@ import {
   Check,
   Loader2,
   Lock,
-  X,
   Type,
   Rows3,
   Eye,
@@ -98,8 +97,6 @@ const DEFAULT_STAFF: StaffItem[] = [
 ];
 
 const LOCAL_STORAGE_CACHE_KEY = "kva_movement_report_local_cache";
-const SERVER_AUTH_TOKEN_KEY = "kva_server_device_auth_token";
-const SERVER_SECRET_PASSWORD = "mir159";
 const DEFAULT_FONT_SIZE = 10.5;
 const DEFAULT_ROW_HEIGHT = 28.0;
 
@@ -125,6 +122,11 @@ export default function MovementReportApp() {
   const [sealSize, setSealSize] = useState(68);
   const [sealHidden, setSealHidden] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [showLogin, setShowLogin] = useState(false);
+  const [loginUsername, setLoginUsername] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [sealAction, setSealAction] = useState<"move" | "resize" | null>(null);
   const sealPageRef = useRef<HTMLElement | null>(null);
   const sealPointerStart = useRef({ x: 0, y: 0, left: 0, top: 0, size: 68 });
@@ -166,9 +168,6 @@ export default function MovementReportApp() {
   const [saveServerSuccess, setSaveServerSuccess] = useState(false);
   const [serverDbWarning, setServerDbWarning] = useState(false);
 
-  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
-  const [inputPassword, setInputPassword] = useState("");
-  const [passwordError, setPasswordError] = useState("");
 
   const [history, setHistory] = useState<AppSnapshot[]>([
     {
@@ -276,7 +275,22 @@ export default function MovementReportApp() {
       }
       setIsInitialLoading(false);
     }
-    initData();
+    async function checkLoginAndLoad() {
+      try {
+        const authRes = await fetch("/api/auth", { cache: "no-store" });
+        const auth = await authRes.json();
+        if (auth.authenticated) {
+          await initData();
+        } else {
+          setShowLogin(true);
+          setIsInitialLoading(false);
+        }
+      } catch {
+        setShowLogin(true);
+        setIsInitialLoading(false);
+      }
+    }
+    checkLoginAndLoad();
   }, []);
 
   const handleSaveToCache = () => {
@@ -330,24 +344,31 @@ export default function MovementReportApp() {
   };
 
   const handleSaveToServerClick = () => {
-    const isDeviceAuthorized = localStorage.getItem(SERVER_AUTH_TOKEN_KEY) === "AUTHORIZED";
-    if (isDeviceAuthorized) {
-      executeServerSave();
-    } else {
-      setPasswordError("");
-      setInputPassword("");
-      setIsPasswordModalOpen(true);
-    }
+    executeServerSave();
   };
 
-  const handleVerifyPassword = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (inputPassword === SERVER_SECRET_PASSWORD) {
-      localStorage.setItem(SERVER_AUTH_TOKEN_KEY, "AUTHORIZED");
-      setIsPasswordModalOpen(false);
-      executeServerSave();
-    } else {
-      setPasswordError("Incorrect password. Access denied.");
+    setIsLoggingIn(true);
+    setLoginError("");
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: loginUsername.trim(), password: loginPassword }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        setLoginError(result.error || "Login failed. Please try again.");
+        return;
+      }
+      setShowLogin(false);
+      setIsInitialLoading(true);
+      window.location.reload();
+    } catch {
+      setLoginError("Unable to connect. Please check your internet and try again.");
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
@@ -714,6 +735,36 @@ export default function MovementReportApp() {
     </table>
   );
 
+  if (showLogin) {
+    return (
+      <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950 px-4 py-8">
+        <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-white p-7 shadow-2xl">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700">
+            <Lock className="h-7 w-7" />
+          </div>
+          <h1 className="text-center text-xl font-black text-slate-900">KVA Movement Report</h1>
+          <p className="mt-1 text-center text-sm text-slate-500">Please log in to continue</p>
+          <form onSubmit={handleLogin} className="mt-6 space-y-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-slate-600">Username</label>
+              <input autoComplete="username" required value={loginUsername} onChange={(e) => setLoginUsername(e.target.value)} placeholder="Enter username" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-slate-600">Password</label>
+              <input type="password" autoComplete="current-password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Enter password" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+            </div>
+            {loginError && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">{loginError}</p>}
+            <button disabled={isLoggingIn} type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3 text-sm font-bold text-white transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60">
+              {isLoggingIn ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+              {isLoggingIn ? "Logging in..." : "Login"}
+            </button>
+          </form>
+          <p className="mt-5 text-center text-[11px] text-slate-400">Authorized access only</p>
+        </div>
+      </div>
+    );
+  }
+
   if (isInitialLoading) {
     return (
       <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-slate-950 text-white">
@@ -1043,74 +1094,13 @@ export default function MovementReportApp() {
         </form>
       </div>
 
-      {/* ================= ONE-TIME PASSWORD MODAL ================= */}
-      {isPasswordModalOpen && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 relative border border-slate-200">
-            <button
-              onClick={() => setIsPasswordModalOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-1"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center mb-3">
-              <Lock className="w-6 h-6" />
-            </div>
-
-            <h3 className="text-base font-bold text-slate-800">
-              Server Access Authorization
-            </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              This device is not yet registered. Enter the server security key once to authorize this device permanently.
-            </p>
-
-            <form onSubmit={handleVerifyPassword} className="mt-4 space-y-3">
-              <div>
-                <input
-                  type="password"
-                  placeholder="Enter Password"
-                  value={inputPassword}
-                  onChange={(e) => {
-                    setInputPassword(e.target.value);
-                    setPasswordError("");
-                  }}
-                  autoFocus
-                  className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 font-mono tracking-wider"
-                />
-                {passwordError && (
-                  <p className="text-red-500 text-xs font-semibold mt-1">
-                    {passwordError}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setIsPasswordModalOpen(false)}
-                  className="flex-1 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow transition"
-                >
-                  Authorize & Save
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
       {/* ================= PRINTABLE DOCUMENT ================= */}
       <div className="space-y-10 print:space-y-0">
         {/* PAGE 1 */}
         <section ref={sealPageRef} className="print-page relative bg-white p-6 sm:p-8 rounded-xl shadow-md border border-slate-300 print:shadow-none print:border-none print:p-0">
           <div className="w-[calc(100%+32px)] -ml-[16px] border-[1.5px] border-black px-4 py-1.5 flex flex-col items-start gap-0 text-xs font-bold text-black mb-1">
-            <span>1st Half:&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;   2nd Half: </span>
+            <span>1st Half....................................................</span>
+            <span>2nd Half......................................................</span>
           </div>
 
           <div className="relative text-center mb-1 min-h-[48px] flex items-center justify-center">

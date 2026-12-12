@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { createHmac, timingSafeEqual } from "crypto";
+import { NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
 
@@ -12,12 +14,30 @@ const dataFilePath = path.join(dataDir, "report.json");
 const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const REDIS_KEY = "kva_movement_report_data";
+const COOKIE_NAME = "kva_movement_session";
+const LOGIN_USERNAME = process.env.APP_LOGIN_USERNAME || "Miraj";
+const LOGIN_PASSWORD = process.env.APP_LOGIN_PASSWORD || "mir159";
+const SESSION_SECRET = process.env.APP_SESSION_SECRET || `kva-session-${LOGIN_PASSWORD}`;
+function hasValidSession(req: NextRequest) {
+  const token = req.cookies.get(COOKIE_NAME)?.value;
+  if (!token) return false;
+  const [payload, signature] = token.split(".");
+  if (!payload || !signature) return false;
+  const expected = createHmac("sha256", SESSION_SECRET).update(payload).digest("hex");
+  const a = Buffer.from(signature), b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
+  try {
+    const session = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return session.sub === LOGIN_USERNAME && session.exp > Date.now();
+  } catch { return false; }
+}
 
 // Optional Supabase credentials
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!hasValidSession(req)) return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   try {
     // 1. Load from Upstash Redis / Vercel KV (Permanent)
     if (REDIS_URL && REDIS_TOKEN) {
@@ -63,7 +83,8 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
+  if (!hasValidSession(req)) return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   try {
     const payload = await req.json();
     serverMemoryData = payload;
